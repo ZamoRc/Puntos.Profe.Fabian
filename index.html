@@ -49,12 +49,15 @@ h3{margin:18px 0 8px;font-size:17px}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* mascota */
-.petbox{height:140px;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
-.pet{position:relative;display:inline-block;line-height:1;animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
-.pet.s0{font-size:64px}.pet.s1{font-size:72px}.pet.s2{font-size:88px}.pet.s3{font-size:104px}
-.pet.s4{font-size:112px;filter:drop-shadow(0 0 18px var(--gold))}
-.pet .crown{position:absolute;top:-.5em;left:50%;transform:translateX(-50%);font-size:.38em}
-.pet .spark{position:absolute;right:-.35em;top:-.1em;font-size:.35em}
+.petbox{height:150px;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+.pet{position:relative;display:inline-block;line-height:1;font-size:100px;animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+.pet.s5{filter:drop-shadow(0 0 12px #f97316)}
+.pet.s6{filter:drop-shadow(0 0 20px var(--gold))}
+.pimg{height:130px;width:auto;max-width:100%;display:block}
+.cel{height:110px;width:auto;max-width:100%}
+.mini{width:32px;height:32px;object-fit:contain;vertical-align:middle;margin-right:4px}
+.lv{width:56px;height:56px;object-fit:contain;font-size:40px;text-align:center;line-height:56px}
+.lv.lock{filter:brightness(0) opacity(.45)}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 .bar{height:12px;background:var(--bg);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:99px;transition:width .4s}
@@ -81,8 +84,15 @@ h3{margin:18px 0 8px;font-size:17px}
 const KEY='puntos-clase-v1';
 const CATS=['Trabajo en clases','Responsabilidad','Convivencia','Participación','Esfuerzo','Ayuda a otros','Actividad completada','Otra categoría'];
 const DESC=['Canje de premio','Sanción','Otro motivo'];
-const PETS=[['🐉','Dragón'],['🦊','Zorro'],['🐱','Gato'],['🐼','Panda'],['🦄','Unicornio'],['🐙','Pulpo'],['🦖','Dino'],['🐧','Pingüino']];
-const STAGES=[{m:0,n:'Huevo'},{m:10,n:'Cría'},{m:25,n:'Joven'},{m:50,n:'Adulto'},{m:100,n:'Legendario'}];
+const STAGES=[
+  {m:0,n:'Huevo',f:'0-huevo.png',e:'🥚'},
+  {m:10,n:'Pingüino',f:'1-pinguino.png',e:'🐧'},
+  {m:20,n:'Gato',f:'2-gato.png',e:'🐱'},
+  {m:40,n:'Perro',f:'3-perro.png',e:'🐶'},
+  {m:80,n:'Panda',f:'4-panda.png',e:'🐼'},
+  {m:160,n:'Dragón',f:'5-dragon.png',e:'🐉'},
+  {m:300,n:'Dragón legendario',f:'6-dragon-legendario.png',e:'🐲'}
+];
 const BADGES=[
   {id:'ayuda',e:'🤝',n:'Compañero estrella',c:'Ayuda a otros',k:5},
   {id:'part',e:'🗣️',n:'Voz del curso',c:'Participación',k:10},
@@ -170,10 +180,13 @@ function header(title,left){
 }
 
 /* ---------- piezas visuales ---------- */
-function petEmoji(s){return stageOf(earned(s))===0?'🥚':(s.pet||'❓')}
+function petImg(st,cls){
+  const g=STAGES[st];
+  return `<img class="${cls}" src="${g.f}" alt="${esc(g.n)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${g.e}'}))">`;
+}
 function petHTML(s){
   const st=stageOf(earned(s));
-  return `<div class="petbox"><div class="pet s${st}">${st===4?'<span class="crown">👑</span>':''}${petEmoji(s)}${st>=3?'<span class="spark">✨</span>':''}</div></div>`;
+  return `<div class="petbox"><div class="pet s${st}">${petImg(st,'pimg')}</div></div>`;
 }
 function levelHTML(s){
   const e=earned(s),st=stageOf(e),nx=STAGES[st+1];
@@ -194,7 +207,7 @@ function itemsHTML(){
   if(S.course)l=l.filter(s=>s.course===S.course);
   l.sort(S.sort==='pts'?(a,b)=>total(b)-total(a)||a.name.localeCompare(b.name):(a,b)=>a.name.localeCompare(b.name));
   if(!l.length)return `<p class="muted">${db.students.length?'Sin resultados.':'Aún no hay estudiantes. Agrega el primero o varios a la vez desde el menú ☰.'}</p>`;
-  return l.map(s=>`<div class="item" data-act="open" data-id="${s.id}"><div>${petEmoji(s)} ${esc(s.name)}<small>${esc(s.course||'Sin curso')}${pending(s)?` · 🎁 ${pending(s)} por entregar`:''}</small></div><div class="pts">${total(s)}</div></div>`).join('');
+  return l.map(s=>`<div class="item" data-act="open" data-id="${s.id}"><div>${petImg(stageOf(earned(s)),'mini')} ${esc(s.name)}<small>${esc(s.course||'Sin curso')}${pending(s)?` · 🎁 ${pending(s)} por entregar`:''}</small></div><div class="pts">${total(s)}</div></div>`).join('');
 }
 
 function vList(){
@@ -227,7 +240,7 @@ function vStudent(){
   <div class="row">${[1,2,3].map(n=>`<button class="btn pt ${n===S.pts?'on':''}" data-act="pts" data-v="${n}">+${n}<br><small>${n===1?'punto':'puntos'}</small></button>`).join('')}</div>
   <button class="btn primary" style="width:100%;margin-bottom:8px" data-act="confirm">✓ Confirmar asignación${multActive(s)?' (x2 ⚡)':''}</button>
   <button class="btn sm" style="width:100%" data-act="undo">Deshacer la última</button>
-  <div class="row" style="margin-top:14px"><button class="btn" data-act="shop">🛍️ Tienda</button><button class="btn" data-act="pets">🐾 Mascota</button></div>
+  <div class="row" style="margin-top:14px"><button class="btn" data-act="shop">🛍️ Tienda</button><button class="btn" data-act="pets">🐾 Niveles</button></div>
   <h3>🚻 Permiso al baño</h3>
   <div class="goal"><div class="lvl" style="margin-top:0"><span>${bu} de ${bl} esta semana</span><span>${bc} ${bc===1?'punto':'puntos'} c/u</span></div><div class="bar"><i style="width:${Math.min(100,Math.round(bu/bl*100))}%"></i></div><button class="btn primary" style="width:100%;margin-top:10px;${bmsg?'opacity:.45':''}" data-act="bano">🚻 Dar permiso (−${bc})</button>${bmsg?`<div class="muted" style="margin-top:6px;text-align:center">${bmsg}</div>`:''}</div>
   <h3>Insignias (${nb}/${BADGES.length})</h3>
@@ -257,11 +270,10 @@ function vShop(){
 function vPets(){
   const s=find(S.id);
   if(!s){go('list');return}
-  header('Mascota',true);
-  $('app').innerHTML=`<p class="muted">Elige la mascota de ${esc(s.name)}. Nace del huevo al llegar a 10 puntos ganados y evoluciona con cada nivel. Los puntos que gasta en la tienda no le quitan nivel.</p>
-  <div class="badges" style="grid-template-columns:repeat(4,1fr)">${PETS.map(([e,n])=>`<button class="btn ${s.pet===e?'on':''}" style="font-size:34px;padding:10px 0" data-act="setpet" data-v="${e}" aria-label="${n}">${e}</button>`).join('')}</div>
-  <h3>Niveles</h3>
-  ${STAGES.map((g,i)=>`<div class="log"><div>${i===0?'🥚':(s.pet||'❓')} ${g.n}</div><small>${g.m} puntos ganados</small></div>`).join('')}`;
+  header('Niveles',true);
+  const e=earned(s),cur=stageOf(e);
+  $('app').innerHTML=`<p class="muted">La mascota de ${esc(s.name)} evoluciona con los puntos ganados (lleva ${e}). Gastar puntos en la tienda no le baja el nivel.</p>`+
+  STAGES.map((g,i)=>`<div class="item" style="cursor:default;${i===cur?'border-color:var(--gold)':''}"><div style="display:flex;align-items:center;gap:12px">${petImg(i,'lv'+(i>cur?' lock':''))}<div><b>${esc(g.n)}</b><small>${g.m} puntos ganados${i===cur?' · nivel actual':''}</small></div></div></div>`).join('');
 }
 
 function vGoals(){
@@ -340,7 +352,7 @@ function vMenu(){
   <button class="btn" data-act="exportcsv">Exportar resumen (CSV para Excel)</button>
   <button class="btn danger" data-act="wipe">Borrar todos los datos</button></div>
   <p class="muted">${db.students.length} estudiantes · los datos se guardan solo en este teléfono. Haz un respaldo cada cierto tiempo.</p>
-  <p class="muted">Versión 6</p>`;
+  <p class="muted">Versión 7</p>`;
 }
 
 function render(){({list:vList,student:vStudent,form:vForm,bulk:vBulk,menu:vMenu,shop:vShop,pets:vPets,goals:vGoals,shopedit:vShopEdit,banolog:vBanoLog})[S.view]()}
@@ -400,10 +412,7 @@ const ACT={
     const e={t:Date.now(),c:S.cat,p};if(mult===2)e.x=2;
     s.log.push(e);
     const ev=[],stA=stageOf(earned(s));
-    if(stA>stB){
-      if(stA===1)ev.push(['🐣','¡Eclosionó la mascota!',s.pet?`${s.name} ya tiene su ${PETS.find(x=>x[0]===s.pet)[1].toLowerCase()}`:'Elige una mascota en 🐾 Mascota']);
-      else ev.push([s.pet||'⭐',`¡Subió a ${STAGES[stA].n}!`,`${s.name} sigue creciendo`]);
-    }
+    if(stA>stB)ev.push([petImg(stA,'cel'),stA===1?'¡Eclosionó el huevo!':'¡Subió de nivel!',`La mascota de ${s.name} ahora es ${STAGES[stA].n}`]);
     badgeSet(s).filter(id=>!bB.includes(id)).forEach(id=>{const b=BADGES.find(x=>x.id===id);ev.push([b.e,'¡Nueva insignia!',b.n])});
     const g=s.course&&db.goals[s.course];
     if(g&&!g.done&&goalProg(s.course)>=g.target){g.done=true;ev.push(['🎯','¡Meta del curso cumplida!',`${s.course}: ${g.name}`])}
@@ -447,7 +456,6 @@ const ACT={
     });
   },
   deliver:el=>{const s=find(S.id),l=s&&s.log[+el.dataset.i];if(l){l.d=1;save();toast('Marcado como entregado');render()}},
-  setpet:el=>{const s=find(S.id);if(!s)return;s.pet=el.dataset.v;save();toast('Mascota elegida');go('student')},
   dellog:el=>{const s=find(S.id);if(!s)return;const i=+el.dataset.i;ask('¿Quitar este movimiento?','Quitar').then(ok=>{if(ok){removeLog(s,i);render()}})},
   copy:async()=>{try{await navigator.clipboard.writeText(cardURL(S.id));toast('Enlace copiado')}catch(e){toast('Mantén presionado el enlace para copiarlo')}},
   share:async()=>{try{if(navigator.share)await navigator.share({title:'Tarjeta de puntos',url:cardURL(S.id)});else ACT.copy()}catch(e){}},
