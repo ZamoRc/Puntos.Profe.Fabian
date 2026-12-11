@@ -48,17 +48,13 @@ h3{margin:18px 0 8px;font-size:17px}
 .mbox .row{margin:0}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-/* mascota e imágenes de evolución */
-.petbox{height:150px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
-.pet{position:relative;display:inline-flex;align-items:center;justify-content:center;line-height:1;animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
-.pet.s0{font-size:64px}.pet.s1{font-size:72px}.pet.s2{font-size:80px}.pet.s3{font-size:88px}
-.pet.s4{font-size:96px}.pet.s5{font-size:104px}.pet.s6{font-size:112px;filter:drop-shadow(0 0 18px var(--gold))}
-.pet-img{width:128px;height:128px;object-fit:contain;image-rendering:pixelated;border-radius:14px}
-.pet.s6 .pet-img{width:140px;height:140px}
-.pet-mini{width:38px;height:38px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;border-radius:8px;background:var(--bg);padding:2px}
-.pet-row{display:flex;align-items:center;gap:10px}
-.pet .crown{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:26px;z-index:2}
-.pet .spark{position:absolute;right:-14px;top:-6px;font-size:24px;z-index:2}
+/* mascota */
+.petbox{height:140px;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+.pet{position:relative;display:inline-block;line-height:1;animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+.pet.s0{font-size:64px}.pet.s1{font-size:72px}.pet.s2{font-size:88px}.pet.s3{font-size:104px}
+.pet.s4{font-size:112px;filter:drop-shadow(0 0 18px var(--gold))}
+.pet .crown{position:absolute;top:-.5em;left:50%;transform:translateX(-50%);font-size:.38em}
+.pet .spark{position:absolute;right:-.35em;top:-.1em;font-size:.35em}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 .bar{height:12px;background:var(--bg);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:99px;transition:width .4s}
@@ -85,18 +81,8 @@ h3{margin:18px 0 8px;font-size:17px}
 const KEY='puntos-clase-v1';
 const CATS=['Trabajo en clases','Responsabilidad','Convivencia','Participación','Esfuerzo','Ayuda a otros','Actividad completada','Otra categoría'];
 const DESC=['Canje de premio','Sanción','Otro motivo'];
-
-/* Línea de evolución exacta: 0, 10, 20, 40, 80, 160, 300 puntos */
-const STAGES=[
-  {m:0,   n:'Huevo',             rank:'Novato',     e:'🥚', img:'0-huevo.png'},
-  {m:10,  n:'Pingüino',          rank:'Aprendiz',   e:'🐧', img:'1-pinguino.png'},
-  {m:20,  n:'Gato',              rank:'Explorador', e:'🐱', img:'2-gato.png'},
-  {m:40,  n:'Perro',             rank:'Guerrero',   e:'🐶', img:'3-perro.png'},
-  {m:80,  n:'Panda',             rank:'Maestro',    e:'🐼', img:'4-panda.png'},
-  {m:160, n:'Dragón',            rank:'Épico',      e:'🐉', img:'5-dragon.png'},
-  {m:300, n:'Dragón Legendario', rank:'Mítico',     e:'🐲', img:'6-dragon-legendario.png'}
-];
-
+const PETS=[['🐉','Dragón'],['🦊','Zorro'],['🐱','Gato'],['🐼','Panda'],['🦄','Unicornio'],['🐙','Pulpo'],['🦖','Dino'],['🐧','Pingüino']];
+const STAGES=[{m:0,n:'Huevo'},{m:10,n:'Cría'},{m:25,n:'Joven'},{m:50,n:'Adulto'},{m:100,n:'Legendario'}];
 const BADGES=[
   {id:'ayuda',e:'🤝',n:'Compañero estrella',c:'Ayuda a otros',k:5},
   {id:'part',e:'🗣️',n:'Voz del curso',c:'Participación',k:10},
@@ -123,6 +109,7 @@ function load(){
   if(!d||!Array.isArray(d.students))d={students:[]};
   if(!Array.isArray(d.shop))d.shop=DEF_SHOP.map(x=>({...x}));
   if(!d.goals||typeof d.goals!=='object'||Array.isArray(d.goals))d.goals={};
+  if(!d.bano||typeof d.bano!=='object')d.bano={cost:1,limit:5};
   return d;
 }
 let db=load();
@@ -144,9 +131,11 @@ function goalProg(course){
   return n;
 }
 const pending=s=>s.log.filter(l=>l.k==='canje'&&!l.d).length;
+function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
+const banoUsed=s=>{const w=weekStart();return s.log.filter(l=>l.k==='bano'&&l.t>=w).length};
 
 let S={view:'list',id:null,editId:null,cat:null,pts:1,dcat:null,dpts:1,q:'',course:'',sort:'az'};
-const BACK=()=>({form:S.editId?'student':'list',shop:'student',pets:'student',goals:'menu',shopedit:'menu'});
+const BACK=()=>({form:S.editId?'student':'list',shop:'student',pets:'student',goals:'menu',shopedit:'menu',banolog:'menu'});
 
 function ask(msg,okLabel){
   return new Promise(res=>{
@@ -157,18 +146,18 @@ function ask(msg,okLabel){
     document.body.appendChild(w);
   });
 }
-function celebrate(visualHTML,title,sub){
+function celebrate(emoji,title,sub){
   return new Promise(res=>{
     const w=document.createElement('div');
     w.className='modal confetti';
     let cf='';
     for(let i=0;i<28;i++)cf+=`<span class="c" style="left:${Math.round(Math.random()*96)}%;animation-delay:${(Math.random()*1.4).toFixed(2)}s">${['🎉','✨','⭐','🎊','💚'][i%5]}</span>`;
-    w.innerHTML=cf+`<div class="mbox" style="text-align:center"><div style="font-size:72px;line-height:1.1;display:flex;justify-content:center">${visualHTML}</div><h2 style="margin:8px 0">${esc(title)}</h2><p>${esc(sub||'')}</p><button class="btn primary" style="width:100%" data-m="1">¡Genial!</button></div>`;
+    w.innerHTML=cf+`<div class="mbox" style="text-align:center"><div style="font-size:72px;line-height:1.1">${emoji}</div><h2 style="margin:8px 0">${esc(title)}</h2><p>${esc(sub||'')}</p><button class="btn primary" style="width:100%" data-m="1">¡Genial!</button></div>`;
     w.addEventListener('click',e=>{if(e.target.closest('[data-m]')){w.remove();res()}});
     document.body.appendChild(w);
   });
 }
-async function celebrateAll(list){for(const [v,t,s] of list)await celebrate(v,t,s)}
+async function celebrateAll(list){for(const [e,t,s] of list)await celebrate(e,t,s)}
 
 let tt;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
@@ -180,22 +169,16 @@ function header(title,left){
   $('hdr').innerHTML=(left?`<button class="btn icon" data-act="back">←</button>`:'<span style="width:42px"></span>')+`<h1>${title}</h1>`+(S.view==='list'?`<button class="btn icon" data-act="menu">☰</button>`:'<span style="width:42px"></span>');
 }
 
-/* ---------- piezas visuales con imágenes por nivel ---------- */
-function stageVisual(g,cls){
-  return `<img src="${g.img}" alt="${esc(g.n)}" class="${cls}" onerror="this.outerHTML='<span>${g.e}</span>'">`;
-}
-function petMiniHTML(s){
-  const g=STAGES[stageOf(earned(s))];
-  return stageVisual(g,'pet-mini');
-}
+/* ---------- piezas visuales ---------- */
+function petEmoji(s){return stageOf(earned(s))===0?'🥚':(s.pet||'❓')}
 function petHTML(s){
-  const st=stageOf(earned(s)),g=STAGES[st];
-  return `<div class="petbox"><div class="pet s${st}">${st===6?'<span class="crown">👑</span>':''}${stageVisual(g,'pet-img')}${st>=5?'<span class="spark">✨</span>':''}</div></div>`;
+  const st=stageOf(earned(s));
+  return `<div class="petbox"><div class="pet s${st}">${st===4?'<span class="crown">👑</span>':''}${petEmoji(s)}${st>=3?'<span class="spark">✨</span>':''}</div></div>`;
 }
 function levelHTML(s){
-  const e=earned(s),st=stageOf(e),g=STAGES[st],nx=STAGES[st+1];
-  const pct=nx?Math.round((e-g.m)/(nx.m-g.m)*100):100;
-  return `<div class="lvl"><span><b>${g.n}</b> (${g.rank}) · ${e} pts</span><span>${nx?`${nx.m-e} para ${nx.n}`:'¡Nivel máximo!'}</span></div><div class="bar"><i style="width:${pct}%"></i></div>`;
+  const e=earned(s),st=stageOf(e),nx=STAGES[st+1];
+  const pct=nx?Math.round((e-STAGES[st].m)/(nx.m-STAGES[st].m)*100):100;
+  return `<div class="lvl"><span><b>${STAGES[st].n}</b> · ${e} pts ganados</span><span>${nx?`${nx.m-e} para ${nx.n}`:'¡Nivel máximo!'}</span></div><div class="bar"><i style="width:${pct}%"></i></div>`;
 }
 function goalHTML(course){
   const g=db.goals[course];if(!g)return '';
@@ -211,10 +194,7 @@ function itemsHTML(){
   if(S.course)l=l.filter(s=>s.course===S.course);
   l.sort(S.sort==='pts'?(a,b)=>total(b)-total(a)||a.name.localeCompare(b.name):(a,b)=>a.name.localeCompare(b.name));
   if(!l.length)return `<p class="muted">${db.students.length?'Sin resultados.':'Aún no hay estudiantes. Agrega el primero o varios a la vez desde el menú ☰.'}</p>`;
-  return l.map(s=>{
-    const g=STAGES[stageOf(earned(s))];
-    return `<div class="item" data-act="open" data-id="${s.id}"><div class="pet-row">${petMiniHTML(s)}<div><b>${esc(s.name)}</b><small>${esc(s.course||'Sin curso')} · ${g.n}${pending(s)?` · 🎁 ${pending(s)} por entregar`:''}</small></div></div><div class="pts">${total(s)}</div></div>`;
-  }).join('');
+  return l.map(s=>`<div class="item" data-act="open" data-id="${s.id}"><div>${petEmoji(s)} ${esc(s.name)}<small>${esc(s.course||'Sin curso')}${pending(s)?` · 🎁 ${pending(s)} por entregar`:''}</small></div><div class="pts">${total(s)}</div></div>`).join('');
 }
 
 function vList(){
@@ -236,6 +216,8 @@ function vStudent(){
   const hist=s.log.map((l,i)=>({l,i})).reverse().slice(0,30);
   const pend=s.log.map((l,i)=>({l,i})).filter(({l})=>l.k==='canje'&&!l.d);
   const nb=badgeSet(s).length;
+  const bu=banoUsed(s),bl=db.bano.limit,bc=db.bano.cost;
+  const bmsg=bu>=bl?'Límite semanal alcanzado':(total(s)<bc?'No le alcanzan los puntos':'');
   $('app').innerHTML=`
   <div class="big">${petHTML(s)}<h2>${esc(s.name)}</h2><div class="muted">${esc(s.course||'Sin curso')} · ${s.log.length} movimientos</div><div class="n">${total(s)}</div><div class="muted">puntos disponibles</div>${levelHTML(s)}${multActive(s)?`<div class="chip">⚡ x2 puntos hasta el ${fmtD(s.mult)}</div>`:''}</div>
   ${s.course?goalHTML(s.course):''}
@@ -245,7 +227,9 @@ function vStudent(){
   <div class="row">${[1,2,3].map(n=>`<button class="btn pt ${n===S.pts?'on':''}" data-act="pts" data-v="${n}">+${n}<br><small>${n===1?'punto':'puntos'}</small></button>`).join('')}</div>
   <button class="btn primary" style="width:100%;margin-bottom:8px" data-act="confirm">✓ Confirmar asignación${multActive(s)?' (x2 ⚡)':''}</button>
   <button class="btn sm" style="width:100%" data-act="undo">Deshacer la última</button>
-  <div class="row" style="margin-top:14px"><button class="btn" data-act="shop">🛍️ Tienda</button><button class="btn" data-act="pets">🐉 Evolución</button></div>
+  <div class="row" style="margin-top:14px"><button class="btn" data-act="shop">🛍️ Tienda</button><button class="btn" data-act="pets">🐾 Mascota</button></div>
+  <h3>🚻 Permiso al baño</h3>
+  <div class="goal"><div class="lvl" style="margin-top:0"><span>${bu} de ${bl} esta semana</span><span>${bc} ${bc===1?'punto':'puntos'} c/u</span></div><div class="bar"><i style="width:${Math.min(100,Math.round(bu/bl*100))}%"></i></div><button class="btn primary" style="width:100%;margin-top:10px;${bmsg?'opacity:.45':''}" data-act="bano">🚻 Dar permiso (−${bc})</button>${bmsg?`<div class="muted" style="margin-top:6px;text-align:center">${bmsg}</div>`:''}</div>
   <h3>Insignias (${nb}/${BADGES.length})</h3>
   <div class="badges">${BADGES.map(b=>{const c=bcount(s,b),ok=c>=b.k;return `<div class="bd ${ok?'on':'off'}"><span class="e">${b.e}</span>${esc(b.n)}<br><small>${ok?'¡Lograda!':Math.min(c,b.k)+'/'+b.k}</small></div>`}).join('')}</div>
   <h3>Descontar puntos</h3>
@@ -254,7 +238,7 @@ function vStudent(){
   <button class="btn danger" style="width:100%" data-act="discount">− Confirmar descuento</button>
   ${pend.length?`<h3>🎁 Por entregar</h3>`+pend.map(({l,i})=>`<div class="log"><div>${esc(l.c.replace(/^Canje: /,''))}<br><small>${fmt(l.t)}</small></div><button class="btn sm" data-act="deliver" data-i="${i}">Entregado</button></div>`).join(''):''}
   <h3>Historial</h3>
-  ${hist.length?hist.map(({l,i})=>`<div class="log"><div>${esc(l.c)}${l.x?' ⚡x2':''}<br><small>${fmt(l.t)}${l.k==='canje'?(l.d?' · entregado':' · por entregar'):''}</small></div><div><b style="color:${l.p<0?'var(--bad)':'var(--ok)'}">${l.p>0?'+':'−'}${Math.abs(l.p)}</b> <button class="btn sm" data-act="dellog" data-i="${i}">✕</button></div></div>`).join(''):'<p class="muted">Sin movimientos todavía.</p>'}
+  ${hist.length?hist.map(({l,i})=>`<div class="log"><div>${l.k==='bano'?'🚻 ':''}${esc(l.c)}${l.x?' ⚡x2':''}<br><small>${fmt(l.t)}${l.k==='canje'?(l.d?' · entregado':' · por entregar'):''}</small></div><div><b style="color:${l.p<0?'var(--bad)':'var(--ok)'}">${l.p>0?'+':'−'}${Math.abs(l.p)}</b> <button class="btn sm" data-act="dellog" data-i="${i}">✕</button></div></div>`).join(''):'<p class="muted">Sin movimientos todavía.</p>'}
   <h3>Enlace para la tarjeta NFC</h3>
   <div class="box">${esc(cardURL(s.id))}</div>
   <div class="row"><button class="btn sm" data-act="copy">Copiar enlace</button><button class="btn sm" data-act="share">Compartir</button></div>
@@ -273,19 +257,11 @@ function vShop(){
 function vPets(){
   const s=find(S.id);
   if(!s){go('list');return}
-  header('Evolución',true);
-  const cur=stageOf(earned(s));
-  $('app').innerHTML=`<p class="muted">Camino de evolución de ${esc(s.name)}. Sube de nivel acumulando puntos ganados (canjear en la tienda no baja de nivel).</p>
-  ${STAGES.map((g,i)=>{
-    const unlocked=i<=cur;
-    return `<div class="item" style="cursor:default;${unlocked?(i===cur?'border-color:var(--gold);box-shadow:0 0 10px rgba(253,224,71,.3)':''):'opacity:.48;filter:grayscale(1)'}">
-      <div class="pet-row">
-        <img src="${g.img}" alt="${esc(g.n)}" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;border-radius:10px;background:var(--bg);padding:4px" onerror="this.outerHTML='<span style=font-size:42px>${g.e}</span>'">
-        <div><b>${g.n}</b> <small style="display:inline;color:var(--acc2)">(${g.rank})</small><small>${g.m} puntos ganados</small></div>
-      </div>
-      <div style="font-size:13px;font-weight:700;color:${i===cur?'var(--gold)':'var(--mut)'}">${i===cur?'Actual':(unlocked?'✓ Logrado':'🔒')}</div>
-    </div>`;
-  }).join('')}`;
+  header('Mascota',true);
+  $('app').innerHTML=`<p class="muted">Elige la mascota de ${esc(s.name)}. Nace del huevo al llegar a 10 puntos ganados y evoluciona con cada nivel. Los puntos que gasta en la tienda no le quitan nivel.</p>
+  <div class="badges" style="grid-template-columns:repeat(4,1fr)">${PETS.map(([e,n])=>`<button class="btn ${s.pet===e?'on':''}" style="font-size:34px;padding:10px 0" data-act="setpet" data-v="${e}" aria-label="${n}">${e}</button>`).join('')}</div>
+  <h3>Niveles</h3>
+  ${STAGES.map((g,i)=>`<div class="log"><div>${i===0?'🥚':(s.pet||'❓')} ${g.n}</div><small>${g.m} puntos ganados</small></div>`).join('')}`;
 }
 
 function vGoals(){
@@ -304,6 +280,7 @@ function vGoals(){
 function vShopEdit(){
   header('Editar tienda',true);
   $('app').innerHTML=db.shop.map((it,i)=>`<div class="goal"><label>${it.e||'🎁'} Premio${it.kind==='x2'?' (activa x2 puntos por '+(it.days||7)+' días)':''}</label><input id="sn${i}" value="${esc(it.name)}"><label>Costo en puntos</label><input id="sc${i}" type="number" inputmode="numeric" min="1" value="${it.cost}"><button class="btn danger sm" data-act="shopdel" data-i="${i}">Quitar</button></div>`).join('')+
+  `<div class="goal"><b>🚻 Permiso al baño</b><label>Costo en puntos</label><input id="bcost" type="number" inputmode="numeric" min="1" value="${db.bano.cost}"><label>Máximo de permisos por semana (lunes a domingo)</label><input id="blimit" type="number" inputmode="numeric" min="1" value="${db.bano.limit}"></div>`+
   `<div class="row"><button class="btn" data-act="shopadd">+ Agregar premio</button><button class="btn primary" data-act="shopsave">Guardar cambios</button></div>`;
 }
 function readShop(){
@@ -312,6 +289,25 @@ function readShop(){
     if(n&&n.value.trim())it.name=n.value.trim();
     if(c){const v=parseInt(c.value,10);it.cost=v>0?v:it.cost}
   });
+  const bc=$('bcost'),bl=$('blimit');
+  if(bc){const v=parseInt(bc.value,10);if(v>0)db.bano.cost=v}
+  if(bl){const v=parseInt(bl.value,10);if(v>0)db.bano.limit=v}
+}
+
+function vBanoLog(){
+  header('Registro de baño',true);
+  const w=weekStart(),rows=[];
+  db.students.forEach(s=>s.log.forEach(l=>{if(l.k==='bano')rows.push({s,l})}));
+  rows.sort((a,b)=>b.l.t-a.l.t);
+  const per={};
+  rows.filter(r=>r.l.t>=w).forEach(r=>{per[r.s.id]=(per[r.s.id]||0)+1});
+  const ids=Object.keys(per).sort((a,b)=>per[b]-per[a]);
+  $('app').innerHTML=`<div class="big"><div class="n">${ids.reduce((a,i)=>a+per[i],0)}</div><div class="muted">permisos esta semana (desde el lunes)</div></div>
+  <h3>Por estudiante (esta semana)</h3>
+  ${ids.length?ids.map(i=>{const s=find(i);return `<div class="log"><div>${esc(s.name)}<br><small>${esc(s.course||'Sin curso')}</small></div><b>${per[i]} / ${db.bano.limit}</b></div>`}).join(''):'<p class="muted">Sin permisos esta semana.</p>'}
+  <h3>Últimos permisos</h3>
+  ${rows.length?rows.slice(0,60).map(r=>`<div class="log"><div>${esc(r.s.name)}<br><small>${fmt(r.l.t)}</small></div></div>`).join(''):'<p class="muted">Aún no hay permisos registrados.</p>'}
+  ${rows.length?'<button class="btn" style="width:100%;margin-top:14px" data-act="banocsv">Exportar registro (CSV)</button>':''}`;
 }
 
 function vForm(){
@@ -336,17 +332,18 @@ function vMenu(){
   <div class="grid" style="grid-template-columns:1fr">
   <button class="btn" data-act="bulk">Agregar varios estudiantes</button>
   <button class="btn" data-act="goals">🎯 Metas del curso</button>
-  <button class="btn" data-act="shopedit">🛍️ Editar tienda</button>
+  <button class="btn" data-act="shopedit">🛍️ Editar tienda y baño</button>
+  <button class="btn" data-act="banolog">🚻 Registro de baño</button>
   <button class="btn" data-act="scan">Leer tarjeta NFC (solo Android)</button>
   <button class="btn" data-act="export">Guardar respaldo (archivo JSON)</button>
   <button class="btn" data-act="import">Restaurar respaldo</button>
   <button class="btn" data-act="exportcsv">Exportar resumen (CSV para Excel)</button>
   <button class="btn danger" data-act="wipe">Borrar todos los datos</button></div>
   <p class="muted">${db.students.length} estudiantes · los datos se guardan solo en este teléfono. Haz un respaldo cada cierto tiempo.</p>
-  <p class="muted">Versión 7</p>`;
+  <p class="muted">Versión 6</p>`;
 }
 
-function render(){({list:vList,student:vStudent,form:vForm,bulk:vBulk,menu:vMenu,shop:vShop,pets:vPets,goals:vGoals,shopedit:vShopEdit})[S.view]()}
+function render(){({list:vList,student:vStudent,form:vForm,bulk:vBulk,menu:vMenu,shop:vShop,pets:vPets,goals:vGoals,shopedit:vShopEdit,banolog:vBanoLog})[S.view]()}
 
 function dl(name,text,type){const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}
 function today(){return new Date().toISOString().slice(0,10)}
@@ -370,6 +367,24 @@ const ACT={
   bulk:()=>go('bulk'),
   goals:()=>go('goals'),
   shopedit:()=>go('shopedit'),
+  banolog:()=>go('banolog'),
+  bano:()=>{
+    const s=find(S.id);if(!s)return;
+    const {cost,limit}=db.bano;
+    if(banoUsed(s)>=limit){toast(`Ya usó sus ${limit} permisos de la semana`);return}
+    if(total(s)<cost){toast('No le alcanzan los puntos');return}
+    ask(`¿Dar permiso al baño a ${s.name}? Cuesta ${cost} ${cost===1?'punto':'puntos'} (lleva ${banoUsed(s)} de ${limit} esta semana).`,'Dar permiso').then(ok=>{
+      if(!ok||banoUsed(s)>=limit||total(s)<cost)return;
+      s.log.push({t:Date.now(),c:'Permiso al baño',p:-cost,k:'bano'});save();
+      toast(`Permiso registrado (${banoUsed(s)}/${limit})`);render();
+    });
+  },
+  banocsv:()=>{
+    const rows=[['Fecha','Hora','Estudiante','Curso']];
+    const all=[];db.students.forEach(s=>s.log.forEach(l=>{if(l.k==='bano')all.push({s,l})}));
+    all.sort((a,b)=>a.l.t-b.l.t).forEach(({s,l})=>{const d=new Date(l.t);rows.push([d.toLocaleDateString('es-CL'),d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}),s.name,s.course||''])});
+    dl(`registro-bano-${today()}.csv`,'﻿'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv');
+  },
   shop:()=>go('shop'),
   pets:()=>go('pets'),
   sort:()=>{S.sort=S.sort==='az'?'pts':'az';render()},
@@ -386,8 +401,8 @@ const ACT={
     s.log.push(e);
     const ev=[],stA=stageOf(earned(s));
     if(stA>stB){
-      const g=STAGES[stA];
-      ev.push([stageVisual(g,'pet-img'),`¡Evolucionó a ${g.n}!`,`${s.name} alcanzó el rango ${g.rank}`]);
+      if(stA===1)ev.push(['🐣','¡Eclosionó la mascota!',s.pet?`${s.name} ya tiene su ${PETS.find(x=>x[0]===s.pet)[1].toLowerCase()}`:'Elige una mascota en 🐾 Mascota']);
+      else ev.push([s.pet||'⭐',`¡Subió a ${STAGES[stA].n}!`,`${s.name} sigue creciendo`]);
     }
     badgeSet(s).filter(id=>!bB.includes(id)).forEach(id=>{const b=BADGES.find(x=>x.id===id);ev.push([b.e,'¡Nueva insignia!',b.n])});
     const g=s.course&&db.goals[s.course];
@@ -432,6 +447,7 @@ const ACT={
     });
   },
   deliver:el=>{const s=find(S.id),l=s&&s.log[+el.dataset.i];if(l){l.d=1;save();toast('Marcado como entregado');render()}},
+  setpet:el=>{const s=find(S.id);if(!s)return;s.pet=el.dataset.v;save();toast('Mascota elegida');go('student')},
   dellog:el=>{const s=find(S.id);if(!s)return;const i=+el.dataset.i;ask('¿Quitar este movimiento?','Quitar').then(ok=>{if(ok){removeLog(s,i);render()}})},
   copy:async()=>{try{await navigator.clipboard.writeText(cardURL(S.id));toast('Enlace copiado')}catch(e){toast('Mantén presionado el enlace para copiarlo')}},
   share:async()=>{try{if(navigator.share)await navigator.share({title:'Tarjeta de puntos',url:cardURL(S.id)});else ACT.copy()}catch(e){}},
@@ -466,11 +482,11 @@ const ACT={
   shopsave:()=>{readShop();save();toast('Tienda guardada');go('menu')},
   export:()=>dl(`respaldo-puntos-${today()}.json`,JSON.stringify(db,null,1),'application/json'),
   exportcsv:()=>{
-    const rows=[['Nombre','Curso','Puntos disponibles','Puntos ganados','Nivel','Movimientos']].concat(db.students.map(s=>[s.name,s.course||'',total(s),earned(s),STAGES[stageOf(earned(s))].n,s.log.length]));
-    dl(`puntos-${today()}.csv`,'\uFEFF'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv');
+    const rows=[['Nombre','Curso','Puntos disponibles','Puntos ganados','Movimientos']].concat(db.students.map(s=>[s.name,s.course||'',total(s),earned(s),s.log.length]));
+    dl(`puntos-${today()}.csv`,'﻿'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv');
   },
   import:()=>$('file').click(),
-  wipe:()=>{ask('Esto borra todos los estudiantes y puntos de este teléfono. ¿Continuar?','Continuar').then(ok=>{if(!ok)return;return ask('¿Seguro? No se puede deshacer.','Borrar todo').then(ok2=>{if(ok2){db={students:[],shop:DEF_SHOP.map(x=>({...x})),goals:{}};save();go('list')}})})},
+  wipe:()=>{ask('Esto borra todos los estudiantes y puntos de este teléfono. ¿Continuar?','Continuar').then(ok=>{if(!ok)return;return ask('¿Seguro? No se puede deshacer.','Borrar todo').then(ok2=>{if(ok2){db={students:[],shop:DEF_SHOP.map(x=>({...x})),goals:{},bano:{cost:1,limit:5}};save();go('list')}})})},
   scan:async()=>{
     if(!('NDEFReader' in window)){toast('Este navegador no lee NFC. En iPhone, acerca la tarjeta a la parte superior del teléfono.');return}
     try{
@@ -492,6 +508,7 @@ $('file').addEventListener('change',async e=>{
     d.students.forEach(s=>{if(!s.id||!s.name||!Array.isArray(s.log))return;const i=db.students.findIndex(x=>x.id===s.id);if(i>=0)db.students[i]=s;else db.students.push(s);n++});
     if(Array.isArray(d.shop)&&d.shop.length)db.shop=d.shop.filter(x=>x&&x.id&&x.name&&x.cost>0);
     if(d.goals&&typeof d.goals==='object'&&!Array.isArray(d.goals))Object.assign(db.goals,d.goals);
+    if(d.bano&&d.bano.cost>0&&d.bano.limit>0)db.bano={cost:d.bano.cost,limit:d.bano.limit};
     save();toast(n+' estudiantes restaurados');go('list');
   }catch(x){toast('El archivo no es un respaldo válido')}
 });

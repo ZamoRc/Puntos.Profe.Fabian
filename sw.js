@@ -1,4 +1,4 @@
-const C = 'puntos-v5';
+const C = 'puntos-v6';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.png'];
 
 self.addEventListener('install', e => {
