@@ -41,7 +41,7 @@ h3{margin:18px 0 8px;font-size:17px}
 .log small{color:var(--mut)}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px;word-break:break-all;margin-bottom:8px}
 .muted{color:var(--mut);font-size:14px}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%) translateY(30px);background:#fff;color:#0c2e1f;padding:12px 18px;border-radius:999px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;max-width:90%;text-align:center;z-index:60}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%) translateY(30px);background:#fff;color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;max-width:90%;text-align:center;z-index:60}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:24px;z-index:50}
 .mbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:360px}
 .mbox p{margin:0 0 16px;font-size:17px;line-height:1.4}
@@ -84,7 +84,7 @@ h3{margin:18px 0 8px;font-size:17px}
 const KEY='puntos-clase-v1';
 const CATS=['Trabajo en clases','Responsabilidad','Convivencia','Participación','Esfuerzo','Ayuda a otros','Actividad completada','Otra categoría'];
 const DESC=['Canje de premio','Sanción','Otro motivo'];
-const STAGES=[
+const BASE_STAGES=[
   {m:0,n:'Huevo',f:'0-huevo.png',e:'🥚'},
   {m:10,n:'Pingüino',f:'1-pinguino.png',e:'🐧'},
   {m:20,n:'Gato',f:'2-gato.png',e:'🐱'},
@@ -93,7 +93,7 @@ const STAGES=[
   {m:160,n:'Dragón',f:'5-dragon.png',e:'🐉'},
   {m:300,n:'Dragón legendario',f:'6-dragon-legendario.png',e:'🐲'}
 ];
-const BADGES=[
+const BASE_BADGES=[
   {id:'ayuda',e:'🤝',n:'Compañero estrella',c:'Ayuda a otros',k:5},
   {id:'part',e:'🗣️',n:'Voz del curso',c:'Participación',k:10},
   {id:'esf',e:'💪',n:'Guerrero del esfuerzo',c:'Esfuerzo',k:10},
@@ -113,6 +113,42 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-3);
 const $=id=>document.getElementById(id);
 
+const THEMES={
+  verde:{n:'Verde',bg:'#0c2e1f',card:'#14452f',card2:'#1c6244',line:'#2f9467',acc:'#15803d',acc2:'#86efac',mut:'#bbf7d0'},
+  morado:{n:'Morado',bg:'#1d1250',card:'#2c1d78',card2:'#3a27a0',line:'#5b45d6',acc:'#7c5cff',acc2:'#a78bfa',mut:'#c4b8f5'},
+  azul:{n:'Azul',bg:'#0b1f3a',card:'#12315c',card2:'#1a4580',line:'#2f6fc4',acc:'#2563eb',acc2:'#93c5fd',mut:'#bfdbfe'},
+  naranja:{n:'Naranja',bg:'#3a1a06',card:'#5a2a0c',card2:'#7c3a10',line:'#c2641c',acc:'#ea580c',acc2:'#fdba74',mut:'#fed7aa'},
+  rosado:{n:'Rosado',bg:'#3a0f26',card:'#5c1840',card2:'#7e2158',line:'#c0458d',acc:'#db2777',acc2:'#f9a8d4',mut:'#fbcfe8'},
+  grafito:{n:'Grafito',bg:'#111827',card:'#1f2937',card2:'#374151',line:'#6b7280',acc:'#0d9488',acc2:'#5eead4',mut:'#d1d5db'}
+};
+let STAGES=BASE_STAGES,BADGES=BASE_BADGES;
+function sanitizeCfg(c){
+  c=c&&typeof c==='object'?c:{};
+  const st=BASE_STAGES.map((g,i)=>{
+    const x=(Array.isArray(c.stages)&&c.stages[i])||{};
+    const m=Math.round(+x.m);
+    return {m:i===0?0:(m>0?m:g.m),n:(typeof x.n==='string'&&x.n.trim())?x.n.trim().slice(0,30):g.n};
+  });
+  for(let i=1;i<st.length;i++)if(st[i].m<=st[i-1].m){st.forEach((x,j)=>{x.m=BASE_STAGES[j].m});break}
+  const badgeK={};
+  BASE_BADGES.forEach(b=>{const v=parseInt(c.badgeK&&c.badgeK[b.id],10);badgeK[b.id]=v>0?v:b.k});
+  return {
+    title:(typeof c.title==='string'&&c.title.trim())?c.title.trim().slice(0,40):'Puntos 💚',
+    theme:THEMES[c.theme]?c.theme:'verde',
+    stages:st,badgeK
+  };
+}
+function applyTheme(){
+  const t=THEMES[db.cfg.theme]||THEMES.verde,r=document.documentElement.style;
+  ['bg','card','card2','line','acc','acc2','mut'].forEach(k=>r.setProperty('--'+k,t[k]));
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t.bg;
+}
+function applyCfg(){
+  STAGES=BASE_STAGES.map((g,i)=>({...g,m:db.cfg.stages[i].m,n:db.cfg.stages[i].n}));
+  BADGES=BASE_BADGES.map(b=>({...b,k:db.cfg.badgeK[b.id]}));
+  applyTheme();
+  document.title=db.cfg.title;
+}
 function load(){
   let d=null;
   try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -120,9 +156,11 @@ function load(){
   if(!Array.isArray(d.shop))d.shop=DEF_SHOP.map(x=>({...x}));
   if(!d.goals||typeof d.goals!=='object'||Array.isArray(d.goals))d.goals={};
   if(!d.bano||typeof d.bano!=='object')d.bano={cost:1,limit:5};
+  d.cfg=sanitizeCfg(d.cfg);
   return d;
 }
 let db=load();
+applyCfg();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('No se pudo guardar')}}
 
 const total=s=>s.log.reduce((a,l)=>a+l.p,0);
@@ -145,7 +183,7 @@ function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate(
 const banoUsed=s=>{const w=weekStart();return s.log.filter(l=>l.k==='bano'&&l.t>=w).length};
 
 let S={view:'list',id:null,editId:null,cat:null,pts:1,dcat:null,dpts:1,q:'',course:'',sort:'az'};
-const BACK=()=>({form:S.editId?'student':'list',shop:'student',pets:'student',goals:'menu',shopedit:'menu',banolog:'menu'});
+const BACK=()=>({form:S.editId?'student':'list',shop:'student',pets:'student',goals:'menu',shopedit:'menu',banolog:'menu',settings:'menu'});
 
 function ask(msg,okLabel){
   return new Promise(res=>{
@@ -211,7 +249,7 @@ function itemsHTML(){
 }
 
 function vList(){
-  header('Puntos 💚',false);
+  header(esc(db.cfg.title),false);
   const cs=courses();
   const goals=cs.filter(c=>db.goals[c]&&(!S.course||S.course===c)).map(goalHTML).join('');
   $('app').innerHTML=`
@@ -306,6 +344,24 @@ function readShop(){
   if(bl){const v=parseInt(bl.value,10);if(v>0)db.bano.limit=v}
 }
 
+function vSettings(){
+  header('Personalizar',true);
+  const c=db.cfg;
+  $('app').innerHTML=`
+  <label>Título de la pantalla principal</label>
+  <input id="cfgtitle" maxlength="40" value="${esc(c.title)}">
+  <h3>Color</h3>
+  <div class="badges">${Object.entries(THEMES).map(([k,t])=>`<button class="btn ${k===c.theme?'on':''}" data-act="theme" data-v="${k}" style="border-left:14px solid ${t.acc}">${t.n}</button>`).join('')}</div>
+  <h3>Niveles de la mascota</h3>
+  <p class="muted">Nombre de cada nivel y puntos ganados necesarios para llegar a él.</p>
+  ${STAGES.map((g,i)=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><div style="flex:0 0 56px">${petImg(i,'lv')}</div><input id="ln${i}" maxlength="30" value="${esc(g.n)}" aria-label="Nombre del nivel ${i+1}" style="margin:0;flex:2"><input id="lm${i}" type="number" inputmode="numeric" min="1" value="${g.m}" aria-label="Puntos del nivel ${i+1}" ${i===0?'disabled':''} style="margin:0;flex:1"></div>`).join('')}
+  <h3>Insignias</h3>
+  <p class="muted">Cuántas veces hay que sumar puntos en la categoría para ganar cada insignia.</p>
+  ${BADGES.map(b=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span style="font-size:26px;flex:0 0 36px">${b.e}</span><div style="flex:1">${esc(b.n)}<small class="muted" style="display:block">${b.c?esc(b.c):'Cualquier categoría'}</small></div><input id="bk-${b.id}" type="number" inputmode="numeric" min="1" value="${b.k}" aria-label="Repeticiones para ${esc(b.n)}" style="width:80px;margin:0"></div>`).join('')}
+  <div class="row" style="margin-top:16px"><button class="btn danger" data-act="cfgreset">Restablecer</button><button class="btn primary" data-act="cfgsave">Guardar cambios</button></div>
+  <p class="muted">Al cambiar los puntos de los niveles o las repeticiones, los estudiantes se recalculan solos con sus puntos actuales.</p>`;
+}
+
 function vBanoLog(){
   header('Registro de baño',true);
   const w=weekStart(),rows=[];
@@ -343,6 +399,7 @@ function vMenu(){
   $('app').innerHTML=`
   <div class="grid" style="grid-template-columns:1fr">
   <button class="btn" data-act="bulk">Agregar varios estudiantes</button>
+  <button class="btn" data-act="settings">⚙️ Personalizar</button>
   <button class="btn" data-act="goals">🎯 Metas del curso</button>
   <button class="btn" data-act="shopedit">🛍️ Editar tienda y baño</button>
   <button class="btn" data-act="banolog">🚻 Registro de baño</button>
@@ -352,10 +409,10 @@ function vMenu(){
   <button class="btn" data-act="exportcsv">Exportar resumen (CSV para Excel)</button>
   <button class="btn danger" data-act="wipe">Borrar todos los datos</button></div>
   <p class="muted">${db.students.length} estudiantes · los datos se guardan solo en este teléfono. Haz un respaldo cada cierto tiempo.</p>
-  <p class="muted">Versión 7</p>`;
+  <p class="muted">Versión 8</p>`;
 }
 
-function render(){({list:vList,student:vStudent,form:vForm,bulk:vBulk,menu:vMenu,shop:vShop,pets:vPets,goals:vGoals,shopedit:vShopEdit,banolog:vBanoLog})[S.view]()}
+function render(){({list:vList,student:vStudent,form:vForm,bulk:vBulk,menu:vMenu,shop:vShop,pets:vPets,goals:vGoals,shopedit:vShopEdit,banolog:vBanoLog,settings:vSettings})[S.view]()}
 
 function dl(name,text,type){const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}
 function today(){return new Date().toISOString().slice(0,10)}
@@ -380,6 +437,26 @@ const ACT={
   goals:()=>go('goals'),
   shopedit:()=>go('shopedit'),
   banolog:()=>go('banolog'),
+  settings:()=>go('settings'),
+  theme:el=>{
+    db.cfg.theme=el.dataset.v;applyTheme();save();
+    document.querySelectorAll('[data-act=theme]').forEach(b=>b.classList.toggle('on',b===el));
+  },
+  cfgsave:()=>{
+    const stages=STAGES.map((g,i)=>({n:$('ln'+i).value.trim()||g.n,m:i===0?0:parseInt($('lm'+i).value,10)}));
+    for(let i=1;i<stages.length;i++){
+      if(!(stages[i].m>stages[i-1].m)){toast(`Los puntos del nivel ${i+1} deben ser mayores que los del nivel ${i}`);return}
+    }
+    const badgeK={};
+    for(const b of BADGES){
+      const v=parseInt($('bk-'+b.id).value,10);
+      if(!(v>0)){toast('Las repeticiones deben ser 1 o más');return}
+      badgeK[b.id]=v;
+    }
+    db.cfg=sanitizeCfg({title:$('cfgtitle').value,theme:db.cfg.theme,stages,badgeK});
+    applyCfg();save();toast('Cambios guardados');go('menu');
+  },
+  cfgreset:()=>{ask('¿Volver el título, color, niveles e insignias a los valores originales?','Restablecer').then(ok=>{if(ok){db.cfg=sanitizeCfg(null);applyCfg();save();render()}})},
   bano:()=>{
     const s=find(S.id);if(!s)return;
     const {cost,limit}=db.bano;
@@ -494,7 +571,7 @@ const ACT={
     dl(`puntos-${today()}.csv`,'﻿'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv');
   },
   import:()=>$('file').click(),
-  wipe:()=>{ask('Esto borra todos los estudiantes y puntos de este teléfono. ¿Continuar?','Continuar').then(ok=>{if(!ok)return;return ask('¿Seguro? No se puede deshacer.','Borrar todo').then(ok2=>{if(ok2){db={students:[],shop:DEF_SHOP.map(x=>({...x})),goals:{},bano:{cost:1,limit:5}};save();go('list')}})})},
+  wipe:()=>{ask('Esto borra todos los estudiantes y puntos de este teléfono. ¿Continuar?','Continuar').then(ok=>{if(!ok)return;return ask('¿Seguro? No se puede deshacer.','Borrar todo').then(ok2=>{if(ok2){db={students:[],shop:DEF_SHOP.map(x=>({...x})),goals:{},bano:{cost:1,limit:5},cfg:db.cfg};save();go('list')}})})},
   scan:async()=>{
     if(!('NDEFReader' in window)){toast('Este navegador no lee NFC. En iPhone, acerca la tarjeta a la parte superior del teléfono.');return}
     try{
@@ -517,6 +594,7 @@ $('file').addEventListener('change',async e=>{
     if(Array.isArray(d.shop)&&d.shop.length)db.shop=d.shop.filter(x=>x&&x.id&&x.name&&x.cost>0);
     if(d.goals&&typeof d.goals==='object'&&!Array.isArray(d.goals))Object.assign(db.goals,d.goals);
     if(d.bano&&d.bano.cost>0&&d.bano.limit>0)db.bano={cost:d.bano.cost,limit:d.bano.limit};
+    if(d.cfg){db.cfg=sanitizeCfg(d.cfg);applyCfg()}
     save();toast(n+' estudiantes restaurados');go('list');
   }catch(x){toast('El archivo no es un respaldo válido')}
 });

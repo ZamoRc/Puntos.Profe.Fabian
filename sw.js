@@ -1,8 +1,17 @@
-const C = 'puntos-v6';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.png'];
+const C = 'puntos-v8';
+const FILES = [
+  './', 'index.html', 'manifest.webmanifest', 'icon.png',
+  '0-huevo.png', '1-pinguino.png', '2-gato.png', '3-perro.png',
+  '4-panda.png', '5-dragon.png', '6-dragon-legendario.png'
+];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
+  // Si falta alguna imagen no se cancela la instalación: cada archivo se guarda por separado.
+  e.waitUntil(
+    caches.open(C).then(c =>
+      Promise.allSettled(FILES.map(f => c.add(new Request(f, { cache: 'reload' }))))
+    )
+  );
   self.skipWaiting();
 });
 
